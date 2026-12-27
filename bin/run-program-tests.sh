@@ -40,6 +40,7 @@ check() {
     while IFS= read -r line <&3 && [ "${line}" != "program_ended" ]; do
         calls="${calls}${line}
 "
+        case "${line}" in @*) continue ;; esac
         printf '%b\n' "${1:-ok}" >&4
         if [ $# -gt 0 ]; then shift; fi
     done
@@ -64,19 +65,19 @@ check() {
 }
 
 check "calls carry their lines and replies reach the program" \
-    'program_started\t0\nmove\t4\ncan_move\t5\nturn_left\t7' "finished" 3 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t4\ncan_move\t5\nturn_left\t7' "finished" 3 \
     'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-    'program_started\t0\nmove\t4\ncan_move\t5\nturn_right\t9' "finished" 3 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t4\ncan_move\t5\nturn_right\t9' "finished" 3 \
     'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
-    'program_started\t0\nmove\t4' "" 1 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t4' "" 1 \
     'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" \
-    'program_started\t0\nmove\t4' "" 0 \
+    '@launched\tprograms.stdout\nprogram_started\t0\nmove\t4' "" 0 \
     'ok' 'done'
 
 exit ${exit_code}
