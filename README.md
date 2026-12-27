@@ -53,6 +53,8 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program's output, error output and exit code are its own.
 Batch Script has no build step, so there is no build script.
 
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+
 The script does two things around the program:
 
 - Wine looks up the machine's own name when it starts, and with no network that takes five seconds.
