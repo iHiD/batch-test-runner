@@ -1,0 +1,232 @@
+diff -ruN a/programs/cmd/batch.c lines/programs/cmd/batch.c
+--- x/programs/cmd/batch.c	2026-12-28 22:48:20
++++ x/programs/cmd/batch.c	2026-12-28 22:48:20
+@@ -49,6 +49,7 @@
+         }
+     }
+ 
++    worlds_context_ending();
+     /* If there are outstanding setlocal's to the current context, unwind them. */
+     if (WCMD_is_in_context(NULL))
+         while (WCMD_endlocal() == NO_ERROR) {}
+@@ -97,6 +98,7 @@
+     memset(context->shift_count, 0x00, sizeof(context->shift_count));
+     context->prev_context = prev;
+     context->batch_file = batch_file;
++    context->worlds_line = 0;
+     if (batch_file) batch_file->ref_count++;
+ 
+     return context;
+@@ -136,6 +138,7 @@
+ {
+     RETURN_CODE return_code;
+ 
++    worlds_call_started();
+     context = push_batch_context(command, find_or_alloc_batch_file(file), 0);
+     return_code = WCMD_batch_main_loop();
+     context = pop_batch_context(context);
+@@ -682,6 +685,7 @@
+            as for loop variables do not survive a call                    */
+         WCMD_save_for_loop_context(TRUE);
+ 
++        worlds_call_started();
+         context = push_batch_context(buffer, context->batch_file, context->file_position.QuadPart);
+ 
+         /* FIXME as commands here can temper with param1 global variable (ugly) */
+diff -ruN a/programs/cmd/builtins.c lines/programs/cmd/builtins.c
+--- x/programs/cmd/builtins.c	2026-12-28 22:48:20
++++ x/programs/cmd/builtins.c	2026-12-28 22:48:20
+@@ -3741,6 +3741,7 @@
+         context->file_position.QuadPart = WCMD_FILE_POSITION_EOF;
+         return RETURN_CODE_ABORTED;
+     }
++    worlds_finish();
+     ExitProcess(rc);
+ }
+ 
+diff -ruN a/programs/cmd/wcmd.h lines/programs/cmd/wcmd.h
+--- x/programs/cmd/wcmd.h	2026-12-28 22:48:20
++++ x/programs/cmd/wcmd.h	2026-12-28 22:48:20
+@@ -113,6 +113,7 @@
+ {
+     CMD_OPERATOR      op;            /* operator */
+     BOOL              do_echo;
++    int               worlds_line;   /* line in the traced file, or 0 */
+     CMD_REDIRECTION  *redirects;     /* Redirections */
+     union
+     {
+@@ -294,6 +295,7 @@
+     int                   shift_count[10];  /* Offset in terms of shifts for %0 - %9 */
+     struct batch_context *prev_context;     /* Pointer to the previous context block */
+     struct batch_file    *batch_file;       /* Reference to the file itself */
++    int                   worlds_line;      /* last line traced in this level */
+ };
+ 
+ #define WCMD_FILE_POSITION_EOF (~(DWORD64)0)
+@@ -484,3 +486,5 @@
+ #define WCMD_ENDOFFILE        1049
+ #define WCMD_NUMCOPIED        1050
+ #define WCMD_NOCOPYTOSELF     1051
++
++#include "worlds.h"
+diff -ruN a/programs/cmd/wcmdmain.c lines/programs/cmd/wcmdmain.c
+--- x/programs/cmd/wcmdmain.c	2026-12-28 22:48:20
++++ x/programs/cmd/wcmdmain.c	2026-12-28 22:48:20
+@@ -1669,6 +1669,8 @@
+ {
+     CMD_NODE *new = xalloc(sizeof(CMD_NODE));
+ 
++    new->worlds_line = 0;
++
+     new->op = CMD_SINGLE;
+     new->command = c;
+     new->redirects = NULL;
+@@ -1681,6 +1683,8 @@
+ {
+     CMD_NODE *new = xalloc(sizeof(CMD_NODE));
+ 
++    new->worlds_line = 0;
++
+     new->op = op;
+     new->left = l;
+     new->right = r;
+@@ -1694,6 +1698,8 @@
+ {
+     CMD_NODE *new = xalloc(sizeof(CMD_NODE));
+ 
++    new->worlds_line = 0;
++
+     new->op = CMD_IF;
+     new->condition = *cond;
+     new->then_block = then_block;
+@@ -1708,6 +1714,8 @@
+ {
+     CMD_NODE *new = xalloc(sizeof(CMD_NODE));
+ 
++    new->worlds_line = 0;
++
+     new->op = CMD_FOR;
+     new->for_ctrl = *for_ctrl;
+     new->do_block = do_block;
+@@ -1721,6 +1729,8 @@
+ {
+     CMD_NODE *new = xalloc(sizeof(CMD_NODE));
+ 
++    new->worlds_line = 0;
++
+     new->op = CMD_BLOCK;
+     new->block = block;
+     new->redirects = NULL;
+@@ -2692,6 +2702,7 @@
+             TKN_OPENPAR, TKN_CLOSEPAR, TKN_AMP, TKN_BARBAR, TKN_AMPAMP, TKN_BAR, TKN_COMMAND,
+         } token;
+         union token_parameter parameter;
++        int line;
+     } *stack;
+     unsigned pos;
+     unsigned opened_parenthesis;
+@@ -2744,6 +2755,7 @@
+     }
+     builder->stack[builder->num].token = tkn;
+     builder->stack[builder->num].parameter = pmt;
++    builder->stack[builder->num].line = worlds_parse_line;
+ 
+     if (tkn == TKN_OPENPAR)
+         builder->opened_parenthesis++;
+@@ -2918,6 +2930,7 @@
+         case TKN_COMMAND:
+             ERROR_IF(left);
+             left = node_create_single(pmt.command, do_echo);
++            left->worlds_line = builder->stack[builder->pos].line;
+             node_builder_consume(builder);
+             left->redirects = redir;
+             redir = NULL;
+@@ -2927,6 +2940,7 @@
+             ERROR_IF(left);
+             ERROR_IF(redir);
+             {
++                int if_line = builder->stack[builder->pos].line;
+                 WCHAR *end;
+                 CMD_IF_CONDITION cond;
+                 CMD_NODE *then_block;
+@@ -2964,6 +2978,7 @@
+                 else
+                     else_block = NULL;
+                 left = node_create_if(&cond, then_block, else_block, do_echo);
++                left->worlds_line = if_line;
+             }
+             break;
+         case TKN_FOR:
+@@ -2971,6 +2986,7 @@
+             ERROR_IF(redir);
+             {
+                 CMD_NODE *do_block;
++                int for_line = builder->stack[builder->pos].line;
+ 
+                 node_builder_consume(builder);
+                 tkn = node_builder_peek_next_token(builder, &pmt);
+@@ -3008,6 +3024,7 @@
+                 ERROR_IF(!node_builder_expect_token(builder, TKN_DO));
+                 ERROR_IF(!node_builder_parse(builder, 0, &do_block));
+                 left = node_create_for(for_ctrl, do_block, do_echo);
++                left->worlds_line = for_line;
+                 for_ctrl = NULL;
+             }
+             break;
+@@ -3208,6 +3225,8 @@
+         }
+         else
+         {
++            worlds_parse_line = worlds_line_at(context, context->file_position.QuadPart);
++            if (first_line) worlds_parse_first_line = worlds_parse_line;
+             ret = SetFilePointerEx(h, context->file_position, NULL, FILE_BEGIN) &&
+                 !!WCMD_fgets(buffer, MAXSTRING, h) &&
+                 SetFilePointerEx(h, zeroli, &context->file_position, FILE_CURRENT);
+@@ -3216,6 +3235,7 @@
+     }
+     else  /* /c or /k string from command line */
+     {
++        worlds_parse_line = 0;
+         if ((ret = (context->file_position.QuadPart == 0)))
+         {
+             wcscpy(buffer, context->command);
+@@ -4580,7 +4600,7 @@
+     return_code = spawn_pipe_sub_command(node->left, &lhs_child);
+     CloseHandle(write_pipe);
+     SetStdHandle(STD_OUTPUT_HANDLE, saved_output);
+-    if (return_code == RETURN_CODE_CANT_LAUNCH && context) ExitProcess(255);
++    if (return_code == RETURN_CODE_CANT_LAUNCH && context) { worlds_finish(); ExitProcess(255); }
+     if (return_code == NO_ERROR)
+     {
+         SetStdHandle(STD_INPUT_HANDLE, read_pipe);
+@@ -4603,7 +4623,7 @@
+         else
+         {
+             TerminateProcess(lhs_child, 255);
+-            if (return_code == RETURN_CODE_CANT_LAUNCH && context) ExitProcess(255);
++            if (return_code == RETURN_CODE_CANT_LAUNCH && context) { worlds_finish(); ExitProcess(255); }
+         }
+         CloseHandle(lhs_child);
+     }
+@@ -4632,6 +4652,9 @@
+             WCMD_output_asis(L"\r\n");
+         }
+     }
++    if (node->worlds_line && (node->op == CMD_IF || node->op == CMD_FOR ||
++                              (node->op == CMD_SINGLE && node->command[0] != L':')))
++        worlds_line_started(node->worlds_line);
+     if (!push_std_redirections(node->redirects, saved))
+     {
+         WCMD_print_error();
+@@ -4966,7 +4989,10 @@
+ 
+     if (parameters.opt_c)
+     {
+-        RETURN_CODE return_code = WCMD_call_batch(NULL, parameters.initial_command);
++        RETURN_CODE return_code;
++        worlds_start();
++        return_code = WCMD_call_batch(NULL, parameters.initial_command);
++        worlds_finish();
+         if (return_code == RETURN_CODE_GOTO) return NO_ERROR;
+         if (return_code != RETURN_CODE_ABORTED && return_code != RETURN_CODE_EXITED && return_code != NO_ERROR)
+             return return_code;

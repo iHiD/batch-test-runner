@@ -21,7 +21,7 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
 cd "$1" || exit 1
@@ -40,4 +40,8 @@ export WINEDEBUG=-all
 trap 'wineserver -k' EXIT
 trap 'exit 143' TERM INT
 
-wine cmd /c main.bat
+# /opt/worlds/cmd.exe is Wine's cmd built with the tracer in worlds-cmd/.
+# It sends the lines of the copy of main.bat that the interop layer runs,
+# which has the same lines as main.bat.
+export WORLDS_TRACE_FILE=interop.main.bat
+wine /opt/worlds/cmd.exe /c main.bat
