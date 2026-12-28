@@ -29,7 +29,7 @@ void worlds_add_number(int number);
 void worlds_end_event(void);
 void worlds_flush(void);
 
-/* Sends what is waiting before any other event: changes, and in later features, prints. */
+/* Sends what is waiting before any other event: prints and changes. */
 void worlds_send_pending(void);
 void worlds_send_changes(void);
 

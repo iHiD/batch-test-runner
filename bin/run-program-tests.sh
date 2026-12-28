@@ -66,32 +66,35 @@ check() {
 }
 
 check "calls carry their lines and replies reach the program" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4\n@line_started\t5\ncan_move\t5\n@line_started\t6\n@line_started\t7\nturn_left\t7\n@line_started\t11\n@line_started\t12' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4\n@line_started\t5\ncan_move\t5\n@line_started\t6\n@line_started\t7\nturn_left\t7\n@line_started\t11\n@stdout_written\t11\tfinished\\n\n@line_started\t12' "" 3 \
     'ok' 'ok' 'ok\ttrue' 'ok'
 
 check "a false reply takes the other branch" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4\n@line_started\t5\ncan_move\t5\n@line_started\t6\n@line_started\t9\nturn_right\t9\n@line_started\t11\n@line_started\t12' "finished" 3 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4\n@line_started\t5\ncan_move\t5\n@line_started\t6\n@line_started\t9\nturn_right\t9\n@line_started\t11\n@stdout_written\t11\tfinished\\n\n@line_started\t12' "" 3 \
     'ok' 'ok' 'ok\tfalse' 'ok'
 
 check "an error reply stops the program with exit code 1" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4' "" 1 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4' "" 1 \
     'ok' 'error\tYou walked into a wall'
 
 check "a done reply stops the program with exit code 0" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4' "" 0 \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t4\nmove\t4' "" 0 \
     'ok' 'done'
 
 main_file=program-tests/variables.bat check "each line sends the variables it changed, and a call into a label sends its lines" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t3\n@variable_changed\t3\tsteps\t0\n@line_started\t4\n@line_started\t9\n@variable_changed\t9\tsteps\t2\n@line_started\t10\nmove\t10\n@line_started\t11\n@line_started\t5\n@variable_changed\t5\tpath\tC:\\\\maze\n@line_started\t6' "" 0
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t3\n@variable_changed\t3\tsteps\t0\n@line_started\t4\n@line_started\t9\n@variable_changed\t9\tsteps\t2\n@line_started\t10\nmove\t10\n@line_started\t11\n@line_started\t5\n@variable_changed\t5\tpath\tC:\\\\maze\n@line_started\t6' "" 0
 
 main_file=program-tests/loop.bat check "a loop on one line sends its line again for each call" \
-    '@launched\tprograms.stdout\tprograms.executed_lines\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t3\nturn_left\t3\n@line_started\t3\nturn_left\t3\n@line_started\t4\n@variable_changed\t4\tn\t3\n@line_started\t5' "" 0
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t3\nturn_left\t3\n@line_started\t3\nturn_left\t3\n@line_started\t4\n@variable_changed\t4\tn\t3\n@line_started\t5' "" 0
 
 main_file=program-tests/many-lines.bat check "after 10,000 lines the tracer stops and the program carries on" \
-    "$(printf '@launched\\tprograms.stdout\\tprograms.executed_lines\\nprogram_started\\t0\\n@line_started\\t1\\n@line_started\\t2\\n@line_started\\t3'
+    "$(printf '@launched\\tprograms.stdout\\tprograms.executed_lines\\tprograms.stdout_per_line\\nprogram_started\\t0\\n@line_started\\t1\\n@line_started\\t2\\n@line_started\\t3'
        awk 'BEGIN { printf "\n@variable_changed\t3\tn\t0"
                     for (k = 1; k < 4999; k++) printf "\n@line_started\t5\n@variable_changed\t5\tn\t%d\n@line_started\t6", k
-                    printf "\n@line_started\t5\n@lines_stopped\t5" }')" \
-    "done 6000" 0
+                    printf "\n@line_started\t5\n@lines_stopped\t5\n@stdout_written\t5\tdone 6000\\\\n" }')" \
+    "" 0
+
+main_file=program-tests/prints.bat check "each print goes on the pipe with its line, and a print into a file stays out" \
+    '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\nprogram_started\t0\n@line_started\t1\n@line_started\t2\n@line_started\t3\n@stdout_written\t3\tbefore\\n\n@line_started\t4\n@line_started\t10\n@stdout_written\t10\tsaid hi\\n\n@line_started\t11\n@line_started\t5\n@stdout_written\t5\tno new line\n@line_started\t6\nmove\t6\n@line_started\t7\n@line_started\t8' "" 0
 
 exit ${exit_code}

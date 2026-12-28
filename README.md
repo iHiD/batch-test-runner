@@ -73,6 +73,10 @@ For each command in that file, the tracer sends:
 
 The events wait in a buffer, which goes to the pipe before each `call` and when the program ends.
 
+Text that cmd writes to the original output goes down the pipe as `@stdout_written`, with the line that was running, in place of the output.
+The tracer turns the `\r\n` at the end of an `echo` into `\n`.
+Text sent somewhere else, such as `echo hi > out.txt` or `> nul`, is left alone, and so is what another program prints.
+
 The script does two things around the program:
 
 - Wine looks up the machine's own name when it starts, and with no network that takes five seconds.
