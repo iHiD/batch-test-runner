@@ -21,7 +21,8 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
+    printf '@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
+' >&9
 fi
 
 cd "$1" || exit 1

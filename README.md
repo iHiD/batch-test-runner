@@ -81,6 +81,10 @@ Every other error is of kind `runtime` and carries the line that was running.
 A message sent somewhere else, such as the interop layer's `2>nul`, sends nothing.
 cmd still writes every message to the error output, and the program carries on as before.
 
+Text that cmd writes to the original output goes down the pipe as `@stdout_written`, with the line that was running, in place of the output.
+The tracer turns the `\r\n` at the end of an `echo` into `\n`.
+Text sent somewhere else, such as `echo hi > out.txt` or `> nul`, is left alone, and so is what another program prints.
+
 The script does two things around the program:
 
 - Wine looks up the machine's own name when it starts, and with no network that takes five seconds.
