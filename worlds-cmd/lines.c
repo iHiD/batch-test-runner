@@ -226,8 +226,12 @@ void worlds_send_changes(void)
     snapshot = now;
 }
 
+/* In stdout.c */
+void worlds_send_stdout(void);
+
 void worlds_send_pending(void)
 {
+    worlds_send_stdout();
     worlds_send_changes();
 }
 
