@@ -73,6 +73,14 @@ For each command in that file, the tracer sends:
 
 The events wait in a buffer, which goes to the pipe before each `call` and when the program ends.
 
+When cmd writes an error message to the original error output, the tracer also sends `@error_raised` and then one `@error_frame_added` for each level of `main.bat`, innermost first.
+A level started by `call :label` is named after its label.
+The error's type comes from the message, such as `CommandNotFound` for "Can't recognize ...", `LabelNotFound` for "Target to GOTO not found" and `DivideByZero`.
+Messages that cmd parses a line to find, such as "Syntax error" and "Mismatch in parentheses", are of kind `syntax` and carry the line being read, or the line where an open block starts.
+Every other error is of kind `runtime` and carries the line that was running.
+A message sent somewhere else, such as the interop layer's `2>nul`, sends nothing.
+cmd still writes every message to the error output, and the program carries on as before.
+
 The script does two things around the program:
 
 - Wine looks up the machine's own name when it starts, and with no network that takes five seconds.

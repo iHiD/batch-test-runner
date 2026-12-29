@@ -1,0 +1,53 @@
+diff -ruN lines/programs/cmd/wcmdmain.c errors/programs/cmd/wcmdmain.c
+--- x/programs/cmd/wcmdmain.c	2026-12-28 22:48:20
++++ x/programs/cmd/wcmdmain.c	2026-12-28 22:48:20
+@@ -515,6 +515,11 @@
+  *
+  */
+ 
++/* In worlds-cmd/errors.c */
++extern UINT worlds_last_message;
++void worlds_error(const WCHAR *message, DWORD length, HANDLE handle, UINT message_id, DWORD system_code);
++static WCHAR load_message_buffer[2048];
++
+ void WINAPIV WCMD_output_stderr(const WCHAR *format, ...)
+ {
+     va_list ap;
+@@ -530,6 +535,7 @@
+         WINE_FIXME("Could not format string: le=%lu, fmt=%s\n", GetLastError(), wine_dbgstr_w(format));
+     else
+     {
++        worlds_error(string, len, GetStdHandle(STD_ERROR_HANDLE), format == load_message_buffer ? worlds_last_message : 0, 0);
+         WCMD_output_unbuffered(string, len, GetStdHandle(STD_ERROR_HANDLE));
+         LocalFree(string);
+     }
+@@ -722,6 +728,8 @@
+  */
+ RETURN_CODE WCMD_output_asis_stderr(const WCHAR *message)
+ {
++    if (message == load_message_buffer)
++        worlds_error(message, wcslen(message), GetStdHandle(STD_ERROR_HANDLE), worlds_last_message, 0);
+     WCMD_output_unbuffered(message, -1, GetStdHandle(STD_ERROR_HANDLE));
+     return NO_ERROR;
+ }
+@@ -771,6 +779,7 @@
+         return;
+     }
+ 
++    worlds_error(lpMsgBuf, wcslen(lpMsgBuf), GetStdHandle(STD_ERROR_HANDLE), 0, error_code);
+     WCMD_output_unbuffered(lpMsgBuf, -1, GetStdHandle(STD_ERROR_HANDLE));
+     LocalFree(lpMsgBuf);
+     WCMD_output_unbuffered(L"\r\n", 2, GetStdHandle(STD_ERROR_HANDLE));
+@@ -2489,9 +2498,10 @@
+  *    Returns string retrieved from resource file
+  */
+ WCHAR *WCMD_LoadMessage(UINT id) {
+-    static WCHAR msg[2048];
++    WCHAR *msg = load_message_buffer;
+ 
+-    if (!LoadStringW(GetModuleHandleW(NULL), id, msg, ARRAY_SIZE(msg))) {
++    worlds_last_message = id;
++    if (!LoadStringW(GetModuleHandleW(NULL), id, msg, ARRAY_SIZE(load_message_buffer))) {
+        WINE_FIXME("LoadString failed with %ld\n", GetLastError());
+        lstrcpyW(msg, L"Failed!");
+     }
