@@ -48,12 +48,30 @@ When you've made modifications to the code that will result in a new "golden" st
 
 ## Run a program
 
-`bin/run-program.sh <program-dir>` runs `main.bat` in that directory once, with `wine cmd /c main.bat`.
+`bin/run-program.sh <program-dir>` runs `main.bat` in that directory once, with `wine /opt/worlds/cmd.exe /c main.bat`.
 The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script, and the program's library uses them.
 The program's output, error output and exit code are its own.
 Batch Script has no build step, so there is no build script.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then each feature, separated by tabs.
+
+## Trace a program
+
+Wine's cmd has no way to trace a batch file.
+So the image builds Wine 11.0's own `cmd.exe` from source in a first Docker stage, with the files in `worlds-cmd/` added, and installs it as `/opt/worlds/cmd.exe`.
+The tarball is checked against its SHA-256.
+`worlds-cmd/build.sh` applies `lines.patch` first and then every other `.patch` in the folder, and builds every `.c` file with `winegcc` and clang.
+The exercise tests still run Wine's own cmd.
+
+The tracer is active when `WORLDS_TRACE_FILE` names a batch file and `INTEROP_CALLS` names the calls pipe.
+`bin/run-program.sh` sets `WORLDS_TRACE_FILE` to `interop.main.bat`, the copy of `main.bat` that the interop layer runs, which has the same lines.
+For each command in that file, the tracer sends:
+
+- `@line_started` before the command runs, and again for a later command on the same line once a call has come between them;
+- `@variable_changed` for each variable that the line changed, before the next line starts or a call is made, leaving out the interop layer's `INTEROP_` variables;
+- `@lines_stopped` after 10,000 lines, after which the program carries on untraced.
+
+The events wait in a buffer, which goes to the pipe before each `call` and when the program ends.
 
 The script does two things around the program:
 
